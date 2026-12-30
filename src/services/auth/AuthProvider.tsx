@@ -41,6 +41,8 @@ import {
   recordTermsAcceptance,
 } from './AuthService';
 import type { AuthUser, SignInResult, SignUpResult } from './AuthService';
+import { isApiMode } from '@/config/env';
+import { clearLocalGymData } from '@/services/storage/LocalStorageAdapter';
 
 // ─── Dev Bypass Configuration ──────────────────────────────────────────────────
 
@@ -209,6 +211,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
 
     await signOut();
+    // En modo API lo local es solo caché; en modo local son los datos y se conservan.
+    if (isApiMode()) clearLocalGymData();
     setUser(null);
   }, []);
 

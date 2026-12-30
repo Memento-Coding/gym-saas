@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/dialog';
 import { Download, Upload, RotateCcw, AlertTriangle, FileJson } from 'lucide-react';
 import { toast } from 'sonner';
+import { isApiMode } from '@/config/env';
 
 interface BackupManagerProps {
   onExport: () => Promise<void>;
@@ -36,6 +37,8 @@ export function BackupManager({ onExport, onImport, onReset }: BackupManagerProp
   const [resetting, setResetting] = useState(false);
   const [confirmText, setConfirmText] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Con datos en el servidor, importar o reiniciar borraría la academia entera.
+  const canRestore = !isApiMode();
 
   const handleExport = async () => {
     setExporting(true);
@@ -100,7 +103,9 @@ export function BackupManager({ onExport, onImport, onReset }: BackupManagerProp
         <CardHeader>
           <CardTitle>Respaldo y Datos</CardTitle>
           <CardDescription>
-            Exporta, importa o reinicia los datos del sistema.
+            {canRestore
+              ? 'Exporta, importa o reinicia los datos del sistema.'
+              : 'Descarga una copia de los datos del sistema.'}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
@@ -125,54 +130,58 @@ export function BackupManager({ onExport, onImport, onReset }: BackupManagerProp
             </Button>
           </div>
 
-          {/* Import */}
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-2">
-              <Upload className="size-4 text-muted-foreground" />
-              <span className="text-sm font-medium">Importar backup</span>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Restaura los datos desde un archivo JSON de respaldo. Esto sobrescribirá los datos actuales.
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              className="self-start"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={importing}
-            >
-              <Upload className="size-4 mr-1.5" />
-              {importing ? 'Importando...' : 'Seleccionar archivo'}
-            </Button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".json"
-              className="hidden"
-              onChange={handleFileSelect}
-            />
-          </div>
+          {canRestore && (
+            <>
+              {/* Import */}
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center gap-2">
+                  <Upload className="size-4 text-muted-foreground" />
+                  <span className="text-sm font-medium">Importar backup</span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Restaura los datos desde un archivo JSON de respaldo. Esto sobrescribirá los datos actuales.
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="self-start"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={importing}
+                >
+                  <Upload className="size-4 mr-1.5" />
+                  {importing ? 'Importando...' : 'Seleccionar archivo'}
+                </Button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".json"
+                  className="hidden"
+                  onChange={handleFileSelect}
+                />
+              </div>
 
-          {/* Reset */}
-          <div className="flex flex-col gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-4">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="size-4 text-destructive" />
-              <span className="text-sm font-medium text-destructive">Reiniciar datos</span>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Elimina estudiantes, inventario, ventas y finanzas. Se preservan precios,
-              consentimiento y configuración de marca.
-            </p>
-            <Button
-              variant="destructive"
-              size="sm"
-              className="self-start"
-              onClick={() => setResetDialogOpen(true)}
-            >
-              <RotateCcw className="size-4 mr-1.5" />
-              Reiniciar sistema
-            </Button>
-          </div>
+              {/* Reset */}
+              <div className="flex flex-col gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-4">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="size-4 text-destructive" />
+                  <span className="text-sm font-medium text-destructive">Reiniciar datos</span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Elimina estudiantes, inventario, ventas y finanzas. Se preservan precios,
+                  consentimiento y configuración de marca.
+                </p>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  className="self-start"
+                  onClick={() => setResetDialogOpen(true)}
+                >
+                  <RotateCcw className="size-4 mr-1.5" />
+                  Reiniciar sistema
+                </Button>
+              </div>
+            </>
+          )}
         </CardContent>
       </Card>
 

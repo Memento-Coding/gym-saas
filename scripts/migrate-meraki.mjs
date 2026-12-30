@@ -3,9 +3,10 @@
  * Migra a GymOps el respaldo JSON que exporta la app anterior de MERAKI.
  *
  *   node scripts/migrate-meraki.mjs <respaldo.json>           # en seco: solo cuenta
- *   GYMOPS_API_URL=… GYMOPS_TOKEN=… node scripts/migrate-meraki.mjs <respaldo.json> --apply
+ *   read -s GYMOPS_TOKEN && export GYMOPS_TOKEN   # sin dejar el token en el historial
+ *   GYMOPS_API_URL=https://… node scripts/migrate-meraki.mjs <respaldo.json> --apply
  *
- * Solo crea (POST) y actualiza (PUT); nunca borra. Un alumno que ya existe (409)
+ * Solo crea (POST) y actualiza (PUT); nunca borra. Los planes se suman a los que ya hay. Un alumno que ya existe (409)
  * se omite junto con sus pagos y cortesías, así que se puede repetir sin duplicar.
  * La salida no muestra nombres ni documentos: los avisos citan la posición.
  */
@@ -170,6 +171,11 @@ export function summarize(m) {
 }
 
 export async function apply(m, baseUrl, token) {
+  // El token viaja en cada llamada: solo por https, salvo una API local.
+  const { protocol, hostname } = new URL(baseUrl);
+  if (protocol !== 'https:' && !(protocol === 'http:' && ['localhost', '127.0.0.1'].includes(hostname))) {
+    throw new Error('GYMOPS_API_URL debe usar https.');
+  }
   const call = async (method, path, body) => {
     const res = await fetch(baseUrl.replace(/\/$/, '') + path, {
       method,
@@ -188,7 +194,9 @@ export async function apply(m, baseUrl, token) {
     if (cur.status !== 200) fail('leer ajustes', cur.status);
     else {
       const settings = cur.json?.data ?? cur.json;
-      const put = await call('PUT', '/settings', { ...settings, plans: m.plans });
+      const ids = new Set(m.plans.map((p) => p.id));
+      const kept = (settings?.plans ?? []).filter((p) => !ids.has(p.id));
+      const put = await call('PUT', '/settings', { ...settings, plans: [...kept, ...m.plans] });
       if (put.status !== 200) fail('guardar planes', put.status);
     }
   }

@@ -13,6 +13,13 @@ import type { StorageAdapter } from './IndexedDBAdapter';
 
 const KEY_PREFIX = 'gymops:';
 
+/** Borra todas las claves de GymOps de localStorage (las de otras apps quedan). */
+export function clearLocalGymData(): void {
+  Object.keys(localStorage)
+    .filter((k) => k.startsWith(KEY_PREFIX))
+    .forEach((k) => localStorage.removeItem(k));
+}
+
 export class LocalStorageAdapter implements StorageAdapter {
   async init(): Promise<void> {
     // localStorage is synchronous and always available if the code reaches here.

@@ -68,6 +68,7 @@ class StorageServiceImpl implements StorageService {
   }
 
   async importAll(data: Record<string, unknown>): Promise<void> {
+    assertNotApiMode('importar un respaldo');
     // Clear existing data first
     const existingKeys = await this.keys();
     for (const key of existingKeys) {
@@ -86,6 +87,7 @@ class StorageServiceImpl implements StorageService {
   }
 
   async clear(preserveKeys?: string[]): Promise<void> {
+    assertNotApiMode('reiniciar los datos');
     const allKeys = await this.keys();
     const keysToDelete = preserveKeys
       ? allKeys.filter((k) => !preserveKeys.includes(k))
@@ -98,6 +100,11 @@ class StorageServiceImpl implements StorageService {
       }
     }
   }
+}
+
+/** Borrar en masa contra la API elimina los datos reales de la academia, sin vuelta atrás. */
+function assertNotApiMode(action: string): void {
+  if (isApiMode()) throw new Error(`No se puede ${action} cuando los datos están en el servidor.`);
 }
 
 /** Singleton instance */

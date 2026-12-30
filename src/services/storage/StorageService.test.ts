@@ -2,7 +2,7 @@
  * Unit tests for StorageService using LocalStorageAdapter
  * (jsdom environment doesn't have real IndexedDB, so we test the localStorage path).
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createStorageService, resetStorageService } from './StorageService';
 import type { StorageService } from './StorageService';
 
@@ -139,5 +139,33 @@ describe('StorageService (localStorage fallback)', () => {
     await storage.set('nested', nested);
     const result = await storage.get<typeof nested>('nested');
     expect(result).toEqual(nested);
+  });
+});
+
+describe('StorageService en modo API (adversarial)', () => {
+  let storage: StorageService;
+
+  beforeEach(async () => {
+    localStorage.clear();
+    resetStorageService();
+    storage = await createStorageService();
+    await storage.set('students', [{ id: 'stu-001' }]);
+    vi.stubEnv('VITE_API_MODE', 'api');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    localStorage.clear();
+    resetStorageService();
+  });
+
+  it('importar un respaldo se rechaza y no borra nada', async () => {
+    await expect(storage.importAll({ students: [] })).rejects.toThrow(/servidor/);
+    expect(await storage.get('students')).toEqual([{ id: 'stu-001' }]);
+  });
+
+  it('reiniciar los datos se rechaza y no borra nada', async () => {
+    await expect(storage.clear([])).rejects.toThrow(/servidor/);
+    expect(await storage.get('students')).toEqual([{ id: 'stu-001' }]);
   });
 });

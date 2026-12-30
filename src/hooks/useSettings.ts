@@ -24,6 +24,8 @@ import type { CostsConfig } from '@/types/membership';
 const BRANDING_KEY = 'branding';
 const FORM_FIELDS_KEY = 'formFields';
 
+/** Un respaldo real pesa unos pocos MB (fotos y firmas); más que esto congelaría la pestaña. */
+const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
 /** Keys to preserve during reset */
 const PRESERVE_KEYS = ['costs', 'consent', 'meta', 'branding', 'formFields', 'communication_config'];
 
@@ -169,6 +171,10 @@ export function useSettings(): UseSettingsReturn {
     async (file: File): Promise<{ success: boolean; errors?: string[] }> => {
       if (!backupService) return { success: false, errors: ['Servicio no disponible.'] };
       setError(null);
+
+      if (file.size > MAX_BACKUP_BYTES) {
+        return { success: false, errors: ['El archivo supera el tamaño máximo de 10 MB.'] };
+      }
 
       try {
         const text = await file.text();
