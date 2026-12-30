@@ -186,6 +186,43 @@ describe('AuthProvider', () => {
     expect(mockSignOut).toHaveBeenCalled();
   });
 
+  async function logoutWithStoredData() {
+    localStorage.setItem('gymops:students', '[{"id":"stu-001"}]');
+    localStorage.setItem('otra-app', 'conservar');
+    mockGetCurrentUser.mockResolvedValue({ userId: 'user-1', username: 'John', email: 'john@example.com' });
+    mockSignOut.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    render(
+      <AuthProvider>
+        <TestConsumer />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('authenticated')).toHaveTextContent('true'));
+    await user.click(screen.getByText('Logout'));
+    await waitFor(() => expect(screen.getByTestId('authenticated')).toHaveTextContent('false'));
+  }
+
+  it('logout en modo API borra la caché local de GymOps y respeta otras claves', async () => {
+    vi.stubEnv('VITE_API_MODE', 'api');
+    try {
+      await logoutWithStoredData();
+      expect(localStorage.getItem('gymops:students')).toBeNull();
+      expect(localStorage.getItem('otra-app')).toBe('conservar');
+    } finally {
+      vi.unstubAllEnvs();
+      localStorage.clear();
+    }
+  });
+
+  it('logout en modo local conserva los datos, que solo viven en el navegador', async () => {
+    try {
+      await logoutWithStoredData();
+      expect(localStorage.getItem('gymops:students')).toBe('[{"id":"stu-001"}]');
+    } finally {
+      localStorage.clear();
+    }
+  });
+
   it('register action calls signUp', async () => {
     mockGetCurrentUser.mockRejectedValueOnce(new Error('No session'));
     mockSignUp.mockResolvedValue({ isSignUpComplete: false, nextStep: 'CONFIRM_SIGN_UP' });

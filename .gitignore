@@ -40,3 +40,7 @@ graphify-out/
 
 # Worktrees temporales de sesiones de Claude
 .claude/worktrees/
+
+# Variables locales y de producción: nunca al repo
+.env*.local
+.env.production

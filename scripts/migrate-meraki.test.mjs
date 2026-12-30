@@ -108,7 +108,7 @@ test('@adversarial al enviar: nunca borra, conserva los ajustes y salta los alum
     calls.push({ method, path, body: body && JSON.parse(body) });
     const json = (status, data) => ({ ok: status < 300, status, json: async () => data });
     if (method === 'GET' && path === '/inventory') return json(200, { data: [{ id: 'i1' }] });
-    if (method === 'GET') return json(200, { data: { gymName: 'MERAKI', plans: [] } });
+    if (method === 'GET') return json(200, { data: { gymName: 'MERAKI', plans: [{ id: 'p0', name: 'Actual' }, { id: 'm1', name: 'Viejo' }] } });
     if (method === 'POST' && path === '/students') return json(calls.at(-1).body.documentId === '2' ? 409 : 201, {});
     return json(method === 'POST' ? 201 : 200, {});
   };
@@ -124,7 +124,9 @@ test('@adversarial al enviar: nunca borra, conserva los ajustes y salta los alum
     const done = await apply(m, 'https://api.test/', 'tok');
     assert.deepEqual({ ...done, fallos: done.fallos.length }, { alumnos: 1, existentes: 1, pagos: 1, cortesias: 0, inventario: 1, inventarioExistente: 1, fallos: 0 });
     assert.ok(calls.every((c) => c.method !== 'DELETE'));
-    assert.equal(calls.find((c) => c.method === 'PUT' && c.path === '/settings').body.gymName, 'MERAKI');
+    const settings = calls.find((c) => c.method === 'PUT' && c.path === '/settings').body;
+    assert.equal(settings.gymName, 'MERAKI');
+    assert.deepEqual(settings.plans.map((p) => `${p.id}:${p.name}`), ['p0:Actual', 'm1:Mes']);
     assert.equal(calls.filter((c) => c.path === '/payments').length, 1);
     assert.deepEqual(calls.filter((c) => c.method === 'POST' && c.path === '/inventory').map((c) => c.body.id), ['meraki-2']);
     assert.deepEqual(calls.find((c) => c.path === '/students/1').body, { status: 'inactive' });
@@ -141,6 +143,23 @@ test('@adversarial con un token rechazado se detiene en la primera llamada', asy
     const m = buildMigration({ students: [alumno({ documentId: '1' }), alumno({ documentId: '2' })] }, AS_OF);
     await assert.rejects(apply(m, 'https://api.test', 'malo'), /token/);
     assert.equal(n, 1);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+test('@adversarial el token no sale por http hacia un servidor remoto', async () => {
+  let n = 0;
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => (n++, { ok: true, status: 200, json: async () => ({}) });
+  try {
+    const m = buildMigration({ students: [alumno({ documentId: '1' })] }, AS_OF);
+    for (const url of ['http://api.test', 'ftp://api.test', 'http://localhost.evil.test', 'no-es-url']) {
+      await assert.rejects(apply(m, url, 'tok'));
+    }
+    assert.equal(n, 0);
+    await apply(m, 'http://localhost:3000', 'tok');
+    assert.ok(n > 0);
   } finally {
     globalThis.fetch = real;
   }

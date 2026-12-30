@@ -12,17 +12,16 @@ on:
   pull_request:
   workflow_dispatch: {}
 
+# Mínimo para build y e2e; el job de deploy pide lo suyo.
 permissions:
   contents: read
-  actions: read # gate de prod: consultar runs de develop
-  id-token: write # AWS OIDC
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22" # Node 26 rompe el localStorage de jsdom en vitest
           cache: npm
@@ -37,15 +36,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npx bddgen && npx playwright test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: playwright-report
@@ -56,6 +55,10 @@ jobs:
     needs: [build, e2e]
     if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/master')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # gate de prod: consultar runs de develop
+      id-token: write # AWS OIDC
     environment: ${{ github.ref == 'refs/heads/master' && 'production' || 'dev' }}
     concurrency:
       group: frontend-deploy-${{ github.ref_name }}
@@ -64,7 +67,7 @@ jobs:
       STACK: GymOps-${{ github.ref == 'refs/heads/master' && 'prod' || 'dev' }}-Storage
       AWS_REGION: us-east-1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
 
@@ -79,7 +82,7 @@ jobs:
           ok=$(gh run list --workflow frontend.yml --branch develop --commit "$sha" --status success --json databaseId -q length)
           [ "$ok" -gt 0 ] || { echo "::error::develop ($sha) no se ha desplegado con éxito en dev"; exit 1; }
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
           cache: npm
@@ -100,7 +103,7 @@ jobs:
           VITE_COGNITO_REDIRECT_SIGN_IN: ${{ vars.VITE_COGNITO_REDIRECT_SIGN_IN }}
           VITE_COGNITO_REDIRECT_SIGN_OUT: ${{ vars.VITE_COGNITO_REDIRECT_SIGN_OUT }}
 
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           role-to-assume: ${{ secrets.AWS_FRONTEND_DEPLOY_ROLE }}
           aws-region: ${{ env.AWS_REGION }}
